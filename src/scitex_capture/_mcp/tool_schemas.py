@@ -7,13 +7,18 @@
 
 from __future__ import annotations
 
-import mcp.types as types
+try:
+    import mcp.types as types
+except ImportError:
+    types = None  # optional [mcp] extra; get_tool_schemas raises a helpful error
 
 __all__ = ["get_tool_schemas"]
 
 
-def get_tool_schemas() -> list[types.Tool]:
+def get_tool_schemas():
     """Return all tool schemas for the MCP server."""
+    if types is None:
+        raise ImportError("needs mcp: pip install scitex-capture[mcp]")
     return [
         # Capture tools
         types.Tool(

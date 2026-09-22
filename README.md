@@ -14,49 +14,81 @@
 
 <!-- scitex-badges:start -->
 <p align="center">
-  <a href="https://pypi.org/project/scitex-capture/"><img src="https://img.shields.io/pypi/v/scitex-capture.svg" alt="PyPI"></a>
-  <a href="https://pypi.org/project/scitex-capture/"><img src="https://img.shields.io/pypi/pyversions/scitex-capture.svg" alt="Python"></a>
-  <a href="https://github.com/ywatanabe1989/scitex-capture/actions/workflows/test.yml"><img src="https://github.com/ywatanabe1989/scitex-capture/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
-  <a href="https://codecov.io/gh/ywatanabe1989/scitex-capture"><img src="https://codecov.io/gh/ywatanabe1989/scitex-capture/graph/badge.svg" alt="Coverage"></a>
-  <a href="https://scitex-capture.readthedocs.io/en/latest/"><img src="https://readthedocs.org/projects/scitex-capture/badge/?version=latest" alt="Docs"></a>
-  <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/license-AGPL_v3-blue.svg" alt="License: AGPL v3"></a>
+  <a href="https://pypi.org/project/scitex-capture/"><img src="https://img.shields.io/pypi/v/scitex-capture?label=pypi" alt="pypi"></a>
+  <a href="https://pypi.org/project/scitex-capture/"><img src="https://img.shields.io/pypi/pyversions/scitex-capture?label=python" alt="python"></a>
+  <a href="https://scitex-capture.readthedocs.io/en/latest/"><img src="https://img.shields.io/readthedocs/scitex-capture?label=docs" alt="docs"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/ywatanabe1989/scitex-capture/actions/workflows/pytest-matrix-on-ubuntu-py3-11-3-12-3-13.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-capture/pytest-matrix-on-ubuntu-py3-11-3-12-3-13.yml?branch=develop&label=tests" alt="tests"></a>
+  <a href="https://github.com/ywatanabe1989/scitex-capture/actions/workflows/import-smoke-on-ubuntu-py3-12.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-capture/import-smoke-on-ubuntu-py3-12.yml?branch=develop&label=install-check" alt="install-check"></a>
+  <a href="https://codecov.io/gh/ywatanabe1989/scitex-capture/branch/develop/graph/badge.svg"><img src="https://img.shields.io/codecov/c/github/ywatanabe1989/scitex-capture/develop?label=cov" alt="cov"></a>
 </p>
 <!-- scitex-badges:end -->
 
 ---
 
-## Architecture
+## Demo
 
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 20, 'rankSpacing': 40, 'curve': 'linear'}, 'themeVariables': {'fontSize': '12px'}}}%%
+flowchart LR
+    U[user or agent] -->|cap.start| C[scitex_capture]
+    C -->|grab frame| M[mss plus Pillow]
+    M -->|PNG bytes| C
+    C -->|write frame| F[filesystem]
+    F -->|cap.gif| G[session.gif]
 ```
-scitex-capture/
-├── src/scitex_capture/
-│   ├── __init__.py              # snap, start, stop, gif, get_info
-│   ├── capture.py               # ScreenshotWorker, CaptureManager
-│   ├── cli.py                   # scitex-capture CLI (Click)
-│   ├── gif.py                   # GIF creation (GifCreator)
-│   ├── grid.py                  # Grid overlay utilities
-│   ├── session.py               # Session context manager
-│   ├── utils.py                 # capture(), start_monitor(), stop_monitor()
-│   ├── _paths.py                # Canonical filesystem layout
-│   ├── _mcp/                    # MCP handlers & tool schemas
-│   ├── mcp_server.py            # Standalone MCP server (deprecated)
-│   └── powershell/              # Windows host capture scripts
-├── docs/
-│   ├── sphinx/                  # API docs (Read the Docs)
-│   └── *.png                    # Logo assets
-├── tests/                       # 252 tests pass (zero mocks)
-└── examples/
-    └── quickstart.py
-```
+
+<p align="center"><sub><b>Figure 1.</b> Session capture flow from start to animated GIF.</sub></p>
 
 ## Installation
 
 ```bash
-pip install scitex-capture
-pip install "scitex-capture[mcp]"          # + MCP server
-pip install "scitex-capture[playwright]"   # + browser capture
-pip install "scitex-capture[all]"          # everything
+uv pip install "scitex-capture[all]"
 ```
+
+<details>
+<summary><b>Per-module extras</b></summary>
+
+<br>
+
+| Extra | Pulls in |
+|---|---|
+| `mcp` | mcp server support |
+| `playwright` | browser capture |
+| `all` | mcp plus playwright (recommended) |
+| `dev` | pytest, numpy, playwright, mcp, scitex-dev |
+| `docs` | Sphinx plus theme and myst-parser |
+
+```bash
+uv pip install "scitex-capture[mcp]"        # MCP server only
+uv pip install "scitex-capture[playwright]" # browser capture only
+uv pip install -e ".[dev]"                   # editable install
+```
+
+</details>
+
+## Architecture
+
+### 1. Capture backends
+
+`capture` drives mss, Pillow, and PowerShell bridges for native, WSL, and browser screenshots.
+
+### 2. Sessions and outputs
+
+`session` and `utils` manage continuous loops while `gif` and `grid` build animated and overlay outputs.
+
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 20, 'rankSpacing': 40, 'curve': 'linear'}, 'themeVariables': {'fontSize': '12px'}}}%%
+flowchart LR
+    CAP[capture module] --> SESS[session and utils]
+    SESS --> GIF[gif module]
+    SESS --> GRID[grid module]
+    GIF --> OUT[frames and GIFs]
+    GRID --> OUT
+```
+
+<p align="center"><sub><b>Figure 2.</b> Module collaboration from backends to session outputs.</sub></p>
 
 ## 2 Interfaces
 
@@ -110,25 +142,6 @@ scitex-capture mcp start                     # MCP server (for AI agents)
 ```
 
 </details>
-
-## Demo
-
-```mermaid
-sequenceDiagram
-    participant U as user / agent
-    participant C as scitex_capture
-    participant M as mss + Pillow
-    participant F as filesystem
-    U->>C: cap.start(interval=2)
-    loop every 2s
-        C->>M: grab frame
-        M-->>C: PNG bytes
-        C->>F: write frame_NNN.jpg
-    end
-    U->>C: cap.stop()
-    U->>C: cap.gif()
-    C-->>F: session.gif (animated)
-```
 
 ## Status
 

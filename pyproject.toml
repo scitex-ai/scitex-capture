@@ -21,6 +21,7 @@ dependencies = [
     "Pillow",
     "click>=8.0",
     "mss",
+    "scitex-logging>=0.1.0",
 ]
 
 [project.optional-dependencies]
@@ -72,6 +73,10 @@ scitex-capture = "scitex_capture"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--disable-warnings"]
+markers = [
+    "smoke: fast CLI happy-path tests (<60s, runs on every PR)",
+    "e2e: end-to-end workflows against real subsystems (mandatory on every PR)",
+]
 
 [tool.coverage.run]
 parallel = true

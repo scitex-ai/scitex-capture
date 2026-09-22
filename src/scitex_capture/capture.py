@@ -5,6 +5,10 @@
 # ----------------------------------------
 from __future__ import annotations
 
+import scitex_logging as slogging
+
+log = slogging.getLogger(__name__)
+
 import os
 
 __FILE__ = "./src/scitex/capture/capture.py"
@@ -92,7 +96,7 @@ class ScreenshotWorker:
         """Start the screenshot worker thread."""
         if self.running:
             if self.verbose:
-                print("⚠️ Worker already running")
+                log.info("⚠️ Worker already running")
             return
 
         self.running = True
@@ -107,7 +111,7 @@ class ScreenshotWorker:
 
         if self.verbose:
             ext = "jpg" if self.use_jpeg else "png"
-            print(
+            log.info(
                 f"📸 Started: {self.output_dir}/{self.session_id}_NNNN_*.{ext} (interval: {self.interval_sec}s)"
             )
 
@@ -122,7 +126,7 @@ class ScreenshotWorker:
             self.worker_thread.join(timeout=2)
 
         if self.verbose:
-            print(
+            log.info(
                 f"📸 Stopped: {self.screenshot_count} screenshots in {self.output_dir}"
             )
 
@@ -142,7 +146,7 @@ class ScreenshotWorker:
                     if screenshot_path:
                         if self.verbose:
                             # Simple one-line output
-                            print(f"📸 {screenshot_path}")
+                            log.info(f"📸 {screenshot_path}")
 
                         # Call on_capture callback if provided
                         if self.on_capture:
@@ -150,11 +154,11 @@ class ScreenshotWorker:
                                 self.on_capture(screenshot_path)
                             except Exception as cb_error:
                                 if self.verbose:
-                                    print(f"⚠️ Callback error: {cb_error}")
+                                    log.info(f"⚠️ Callback error: {cb_error}")
 
                 except Exception as e:
                     if self.verbose:
-                        print(f"❌ Error: {e}")
+                        log.info(f"❌ Error: {e}")
 
                     # Call on_error callback if provided
                     if self.on_error:
@@ -162,7 +166,7 @@ class ScreenshotWorker:
                             self.on_error(e)
                         except Exception as cb_error:
                             if self.verbose:
-                                print(f"⚠️ Error callback failed: {cb_error}")
+                                log.info(f"⚠️ Error callback failed: {cb_error}")
 
                 # Schedule next capture
                 next_capture_time = current_time + self.interval_sec
@@ -201,7 +205,7 @@ class ScreenshotWorker:
 
         except Exception as e:
             if self.verbose:
-                print(f"❌ Screenshot failed: {e}")
+                log.info(f"❌ Screenshot failed: {e}")
             return None
 
     def _is_wsl(self) -> bool:
@@ -325,7 +329,7 @@ class ScreenshotWorker:
 
         except Exception as e:
             if self.verbose:
-                print(f"❌ Windows screen capture error: {e}")
+                log.info(f"❌ Windows screen capture error: {e}")
                 import traceback
 
                 traceback.print_exc()
@@ -335,7 +339,7 @@ class ScreenshotWorker:
         """Fallback inline PowerShell capture (when .ps1 files not available)."""
         try:
             if self.verbose:
-                print("🔍 Attempting inline PowerShell capture...")
+                log.info("🔍 Attempting inline PowerShell capture...")
             # Use base64 encoding to avoid path issues (most reliable for WSL)
             # Now with DPI awareness for proper high-resolution capture
             ps_script = """
@@ -396,42 +400,42 @@ class ScreenshotWorker:
                         # In PATH - use it directly
                         ps_exe = path
                         if self.verbose:
-                            print(f"✓ Found PowerShell in PATH")
+                            log.info(f"✓ Found PowerShell in PATH")
                         break
                     elif test_path.exists() or Path(path).exists():
                         ps_exe = path
                         if self.verbose:
-                            print(f"✓ Found PowerShell at {path}")
+                            log.info(f"✓ Found PowerShell at {path}")
                         break
                 except:
                     continue
 
             if not ps_exe:
                 if self.verbose:
-                    print("❌ PowerShell executable not found")
+                    log.info("❌ PowerShell executable not found")
                 return False
 
             if self.verbose:
-                print(f"✓ Using PowerShell: {ps_exe}")
+                log.info(f"✓ Using PowerShell: {ps_exe}")
 
             # Execute PowerShell
             cmd = [ps_exe, "-NoProfile", "-Command", ps_script]
 
             if self.verbose:
-                print("🔄 Executing PowerShell script...")
+                log.info("🔄 Executing PowerShell script...")
 
             try:
                 result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
 
                 if self.verbose:
-                    print(f"✓ PowerShell return code: {result.returncode}")
+                    log.info(f"✓ PowerShell return code: {result.returncode}")
                     if result.stderr:
-                        print(f"PowerShell stderr: {result.stderr[:500]}")
+                        log.info(f"PowerShell stderr: {result.stderr[:500]}")
                     if result.stdout:
-                        print(f"✓ PowerShell stdout length: {len(result.stdout)} chars")
+                        log.info(f"✓ PowerShell stdout length: {len(result.stdout)} chars")
             except subprocess.TimeoutExpired as e:
                 if self.verbose:
-                    print(f"❌ PowerShell timeout after 10s")
+                    log.info(f"❌ PowerShell timeout after 10s")
                 return False
 
             if result.returncode == 0 and result.stdout.strip():
@@ -529,7 +533,7 @@ class ScreenshotWorker:
 
         except Exception as e:
             if self.verbose:
-                print(f"❌ Native screen capture failed: {e}")
+                log.info(f"❌ Native screen capture failed: {e}")
         return False
 
     def get_status(self) -> dict:
@@ -565,7 +569,7 @@ class CaptureManager:
     ) -> ScreenshotWorker:
         """Start continuous screen capture."""
         if self.worker and self.worker.running:
-            print("Capture already running")
+            log.info("Capture already running")
             return self.worker
 
         if output_dir is None:

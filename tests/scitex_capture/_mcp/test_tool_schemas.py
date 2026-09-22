@@ -73,7 +73,11 @@ class TestToolSchemas:
         # Act
         schemas = get_tool_schemas()
         # Assert
-        assert all(tool.inputSchema is not None for tool in schemas)
+        assert all(
+            getattr(tool, "input_schema", getattr(tool, "inputSchema", None))
+            is not None
+            for tool in schemas
+        )
 
 
 if __name__ == "__main__":

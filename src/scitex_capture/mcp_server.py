@@ -4,6 +4,10 @@
 # ----------------------------------------
 from __future__ import annotations
 
+import scitex_logging as slogging
+
+log = slogging.getLogger(__name__)
+
 import os
 
 __FILE__ = "./src/scitex/capture/mcp_server.py"
@@ -35,7 +39,16 @@ from datetime import datetime
 from pathlib import Path
 
 # Graceful MCP dependency handling
-from scitex_dev import try_import_optional
+try:
+    from scitex_dev import try_import_optional
+except ImportError:
+    import importlib
+
+    def try_import_optional(mod, extra=None, pkg=None):
+        try:
+            return importlib.import_module(mod)
+        except ImportError:
+            return None
 
 types = try_import_optional("mcp.types", extra="mcp", pkg="mcp")
 _mcp_server_mod = try_import_optional("mcp.server", extra="mcp", pkg="mcp")
@@ -99,9 +112,9 @@ def get_capture_dir() -> Path:
             try:
                 for img in old_dir.glob("*.jpg"):
                     shutil.move(str(img), str(new_dir / img.name))
-                print(f"Migrated screenshots from {old_dir} to {new_dir}")
+                log.info(f"Migrated screenshots from {old_dir} to {new_dir}")
             except Exception as e:
-                print(f"Warning: Could not migrate some files: {e}")
+                log.info(f"Warning: Could not migrate some files: {e}")
 
     return new_dir
 
@@ -991,15 +1004,15 @@ def main():
     if not MCP_AVAILABLE:
         import sys
 
-        print("=" * 60)
-        print("MCP Server 'scitex-capture' requires the 'mcp' package.")
-        print()
-        print("Install with:")
-        print("  pip install mcp")
-        print()
-        print("Or install scitex with MCP support:")
-        print("  pip install scitex[mcp]")
-        print("=" * 60)
+        log.info("=" * 60)
+        log.info("MCP Server 'scitex-capture' requires the 'mcp' package.")
+        log.info()
+        log.info("Install with:")
+        log.info("  pip install mcp")
+        log.info()
+        log.info("Or install scitex with MCP support:")
+        log.info("  pip install scitex[mcp]")
+        log.info("=" * 60)
         sys.exit(1)
 
     asyncio.run(_run_server())

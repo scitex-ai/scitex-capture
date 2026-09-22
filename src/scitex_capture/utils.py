@@ -5,6 +5,10 @@
 # ----------------------------------------
 from __future__ import annotations
 
+import scitex_logging as slogging
+
+log = slogging.getLogger(__name__)
+
 import os
 
 __FILE__ = "./src/scitex/capture/utils.py"
@@ -161,7 +165,7 @@ def capture(
             path = os.path.expanduser(path)
 
             if verbose:
-                print(f"📸 Capturing URL: {url}")
+                log.info(f"📸 Capturing URL: {url}")
 
             # Check if DISPLAY is set (WSL with X11 forward causes visible browser)
             import os as _os
@@ -204,18 +208,18 @@ def capture(
 
             if Path(path).exists():
                 if verbose:
-                    print(f"📸 URL: {path}")
+                    log.info(f"📸 URL: {path}")
                 return path
 
         except ImportError:
             if verbose:
-                print(
+                log.info(
                     "⚠️  Playwright not installed: pip install 'scitex[capture-browser]'"
                 )
             pass  # Try PowerShell fallback
         except Exception as e:
             if verbose:
-                print(f"⚠️  Playwright failed: {e}")
+                log.info(f"⚠️  Playwright failed: {e}")
             pass  # Try PowerShell fallback
 
         # For WSL: Fallback to Windows-side browser
@@ -239,7 +243,7 @@ def capture(
                 path = os.path.expanduser(path)
 
                 if verbose:
-                    print(f"📸 Capturing URL on Windows: {url}")
+                    log.info(f"📸 Capturing URL on Windows: {url}")
 
                 # Use PowerShell script on Windows host
                 script_dir = Path(__file__).parent / "powershell"
@@ -321,7 +325,7 @@ def capture(
                                             )
 
                                             if verbose:
-                                                print(f"📸 URL: {path}")
+                                                log.info(f"📸 URL: {path}")
                                             return path
                                         except ImportError:
                                             # Save as PNG fallback
@@ -335,11 +339,11 @@ def capture(
 
             except Exception as e:
                 if verbose:
-                    print(f"⚠️  PowerShell URL capture failed: {e}")
+                    log.info(f"⚠️  PowerShell URL capture failed: {e}")
 
         # If all methods failed
         if verbose:
-            print(
+            log.info(
                 "❌ URL capture failed - Playwright not available and PowerShell failed"
             )
         return None
@@ -366,12 +370,12 @@ def capture(
             result_path = _manager.capture_window(handle, path)
 
             if result_path and verbose:
-                print(f"📸 {matching_window.get('ProcessName')}: {result_path}")
+                log.info(f"📸 {matching_window.get('ProcessName')}: {result_path}")
 
             return result_path
         else:
             if verbose:
-                print(f"❌ App '{app}' not found in visible windows")
+                log.info(f"❌ App '{app}' not found in visible windows")
             return None
 
     # Handle 'all' shorthand
@@ -487,9 +491,9 @@ def capture(
     if verbose:
         try:
             if category == "stderr":
-                print(f"📸 stderr: {final_path_str}")
+                log.info(f"📸 stderr: {final_path_str}")
             else:
-                print(f"📸 stdout: {final_path_str}")
+                log.info(f"📸 stdout: {final_path_str}")
         except:
             # In case print fails in some environments
             pass
