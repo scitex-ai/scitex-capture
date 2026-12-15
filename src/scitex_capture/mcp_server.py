@@ -47,7 +47,9 @@ NotificationOptions = (
     if _mcp_server_mod is not None
     else None
 )
-Server = getattr(_mcp_server_mod, "Server", None) if _mcp_server_mod is not None else None
+Server = (
+    getattr(_mcp_server_mod, "Server", None) if _mcp_server_mod is not None else None
+)
 InitializationOptions = (
     getattr(_mcp_models_mod, "InitializationOptions", None)
     if _mcp_models_mod is not None
@@ -777,9 +779,7 @@ class CaptureServer:
                     from ._paths import get_gifs_dir
 
                     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                    output_path = str(
-                        get_gifs_dir() / f"custom_gif_{timestamp}.gif"
-                    )
+                    output_path = str(get_gifs_dir() / f"custom_gif_{timestamp}.gif")
 
                 result_path = await loop.run_in_executor(
                     None,
@@ -991,15 +991,10 @@ def main():
     if not MCP_AVAILABLE:
         import sys
 
-        print("=" * 60)
-        print("MCP Server 'scitex-capture' requires the 'mcp' package.")
-        print()
-        print("Install with:")
-        print("  pip install mcp")
-        print()
-        print("Or install scitex with MCP support:")
-        print("  pip install scitex[mcp]")
-        print("=" * 60)
+        _log.error(
+            "MCP Server 'scitex-capture' requires the 'mcp' package. "
+            "Install with: pip install 'scitex-capture[mcp]'"
+        )
         sys.exit(1)
 
     asyncio.run(_run_server())

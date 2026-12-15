@@ -72,8 +72,10 @@ class TestToolSchemas:
 
         # Act
         schemas = get_tool_schemas()
-        # Assert
-        assert all(tool.inputSchema is not None for tool in schemas)
+        # Assert: read the wire field (alias "inputSchema"); the Python
+        # attribute is `inputSchema` in mcp 1.x and `input_schema` in 2.x.
+        wire = [tool.model_dump(by_alias=True) for tool in schemas]
+        assert all(w.get("inputSchema") is not None for w in wire)
 
 
 if __name__ == "__main__":
