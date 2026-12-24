@@ -6,7 +6,8 @@ name: ci
 # is reverted). Package-agnostic — the package name is derived from the
 # checkout, so there is nothing to substitute here.
 #
-# Runner: the self-hosted Spartan CPU runner (label spartan-cpu).
+# Runner: the organization variable CI_CHECKS_RUNS_ON (GitHub's machines, public
+# repositories only), else CI_RUNS_ON (our pool). The Spartan runners are gone.
 # Deps: installed per run with `uv` (cached) — `.[all,dev]` so every repo's
 # optional deps are present; no baked-SIF completeness to maintain.
 # ============================================================================
@@ -28,7 +29,7 @@ jobs:
   pytest-matrix:
     # Job name is a REQUIRED status check — keep verbatim fleet-wide.
     name: pytest-matrix-on-ubuntu-py${{ matrix.python-version }}
-    runs-on: [self-hosted, Linux, X64, spartan-cpu]
+    runs-on: ${{ fromJSON(vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -60,7 +61,7 @@ jobs:
 
   import-smoke:
     name: import-smoke-on-ubuntu-py3-12
-    runs-on: [self-hosted, Linux, X64, spartan-cpu]
+    runs-on: ${{ fromJSON(vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -77,7 +78,7 @@ jobs:
 
   audit:
     name: audit
-    runs-on: [self-hosted, Linux, X64, spartan-cpu]
+    runs-on: ${{ fromJSON(vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -100,7 +101,7 @@ jobs:
 
   docs-sphinx:
     name: docs-sphinx
-    runs-on: [self-hosted, Linux, X64, spartan-cpu]
+    runs-on: ${{ fromJSON(vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
