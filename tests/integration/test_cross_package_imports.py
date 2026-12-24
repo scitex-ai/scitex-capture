@@ -14,8 +14,8 @@ import pytest
 
 # ===== AUTO-GENERATED: cross-package imports =====
 CROSS_PACKAGE_IMPORTS = [
-    "scitex_dev",
     "scitex_dev._cli._completion",
+    "scitex_logging",
 ]
 # ===== END AUTO-GENERATED =====
 
