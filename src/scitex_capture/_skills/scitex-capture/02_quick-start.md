@@ -43,8 +43,7 @@ path = gif()  # GIF from the latest monitoring session
 
 ```bash
 scitex-capture show-info
-scitex-capture start-monitor --interval 10
-scitex-capture stop-monitor
+scitex-capture start-monitor --interval 10 --yes   # until Ctrl+C
 scitex-capture make-gif
 ```
 

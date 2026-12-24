@@ -32,7 +32,8 @@ from scitex_capture import (
 
 Notes:
 - `snap()` writes JPEG files to `$SCITEX_DIR/capture/runtime/screenshots/`
-- Use `path=` or `output_dir=` to override the destination
+- Use `path=` to override the destination
+- Returns `None` on failure; the reason is logged to standard error
 - For all monitors, pass `capture_all=True`
 
 ## Monitoring loop
@@ -81,6 +82,6 @@ GIFs are written to `$SCITEX_DIR/capture/runtime/gifs/`.
 
 All artefacts default to `$SCITEX_DIR/capture/runtime/<category>/`
 (screenshots → `runtime/screenshots/`, GIFs → `runtime/gifs/`,
-scratch temp → `runtime/tmp/`). Override with `output_path=` /
-`output_dir=` on individual calls, or relocate the whole tree with
+scratch temp → `runtime/tmp/`). Override with `path=` /
+`output_path=` / `output_dir=` on individual calls, or relocate the whole tree with
 `SCITEX_DIR` at the env level.

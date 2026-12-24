@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Installation
-  [DETAILS] pip install scitex-capture. Uses `mss` for cross-platform screen grabs; on WSL, screenshots reach Windows monitors through the WSLg display.
+  [DETAILS] pip install scitex-capture. Uses `mss` for screen grabs on Linux and macOS; on WSL, PowerShell reads the Windows monitors.
 tags: [scitex-capture-installation]
 ---
 
@@ -13,28 +13,29 @@ tags: [scitex-capture-installation]
 pip install scitex-capture
 ```
 
-Pulls `mss` (multi-monitor screen grab), `Pillow` (JPEG encoding), and `click`
-(CLI). On WSL, requires WSLg (default on WSL2 since 2022).
+Pulls `mss` (screen grab), `Pillow` (JPEG encoding), `click` (CLI) and
+`scitex-logging`. Extras: `[mcp]`, `[playwright]` (web pages), `[all]`.
 
 ## Verify
 
 ```bash
 scitex-capture --version
-scitex-capture show-info                    # detected monitors + JPEG settings
+scitex-capture show-info                    # monitors, windows (Windows, WSL)
 python -c "import scitex_capture; print(scitex_capture.__version__)"
-python -c "from scitex_capture import snap; snap('test', output_path='/tmp/test.jpg')"
+python -c "from scitex_capture import snap; snap('test', path='/tmp/test.jpg')"
 ```
 
 ## Editable install (development)
 
 ```bash
-git clone https://github.com/ywatanabe1989/scitex-capture
+git clone https://github.com/scitex-ai/scitex-capture
 cd scitex-capture
 pip install -e .
 ```
 
 ## Platform notes
 
-- **WSL/Windows**: works out of the box via WSLg.
+- **WSL/Windows**: works out of the box through `powershell.exe`.
 - **macOS**: grant Screen Recording permission to your terminal.
 - **Linux/X11**: works via `mss`; on Wayland, behavior depends on compositor.
+- **No display**: screen capture stops with the reason; `--url` works.
