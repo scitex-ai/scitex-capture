@@ -21,17 +21,19 @@ dependencies = [
     "Pillow",
     "click>=8.0",
     "mss",
+    # Package source logs via scitex-logging (PS-220)
+    "scitex-logging>=0.3.0",
 ]
 
 [project.optional-dependencies]
 mcp = [
-    "mcp>=1.0.0",
+    "mcp>=1.10,<2",
 ]
 playwright = [
     "playwright>=1.40.0",
 ]
 dev = [
-    "mcp>=1.0.0",
+    "mcp>=1.10,<2",
     "numpy",
     "playwright>=1.40.0",
     "pytest",
@@ -53,8 +55,8 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ywatanabe1989/scitex-capture"
-Repository = "https://github.com/ywatanabe1989/scitex-capture"
+Homepage = "https://github.com/scitex-ai/scitex-capture"
+Repository = "https://github.com/scitex-ai/scitex-capture"
 Documentation = "https://scitex-capture.readthedocs.io"
 
 [project.scripts]
@@ -72,6 +74,9 @@ scitex-capture = "scitex_capture"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--disable-warnings"]
+markers = [
+    "smoke: fast command-line checks in a real process",
+]
 
 [tool.coverage.run]
 parallel = true
@@ -86,5 +91,5 @@ line-length = 88
 select = ["E", "W", "F", "I"]
 ignore = ["E501"]
 
-[tool.scitex-linter]
+[tool.scitex-dev.linter]
 library_dirs = ["src", "tests", "apps", "config", "docs", "examples"]
