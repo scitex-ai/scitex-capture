@@ -6,59 +6,86 @@
   </a>
 </p>
 
-<p align="center"><b>Session-based screen capture — single screenshots, multi-frame sessions → animated GIFs, grid overlays, monitor + cursor info. Optimised for WSL→Windows host and for AI agents that need a "what does my screen look like right now" tool.</b></p>
+<p align="center"><b>Screenshots for people and AI agents: single shots, timed sessions, animated GIFs. Made for reading the Windows desktop from WSL.</b></p>
 
 <p align="center">
-  <a href="https://scitex-capture.readthedocs.io/">Full Documentation</a> · <code>uv pip install scitex-capture[all]</code>
+  <a href="https://scitex-capture.readthedocs.io/">Full Documentation</a> · <code>uv pip install "scitex-capture[all]"</code>
 </p>
 
 <!-- scitex-badges:start -->
 <p align="center">
-  <a href="https://pypi.org/project/scitex-capture/"><img src="https://img.shields.io/pypi/v/scitex-capture.svg" alt="PyPI"></a>
-  <a href="https://pypi.org/project/scitex-capture/"><img src="https://img.shields.io/pypi/pyversions/scitex-capture.svg" alt="Python"></a>
-  <a href="https://github.com/ywatanabe1989/scitex-capture/actions/workflows/test.yml"><img src="https://github.com/ywatanabe1989/scitex-capture/actions/workflows/test.yml/badge.svg" alt="Tests"></a>
-  <a href="https://codecov.io/gh/ywatanabe1989/scitex-capture"><img src="https://codecov.io/gh/ywatanabe1989/scitex-capture/graph/badge.svg" alt="Coverage"></a>
-  <a href="https://scitex-capture.readthedocs.io/en/latest/"><img src="https://readthedocs.org/projects/scitex-capture/badge/?version=latest" alt="Docs"></a>
-  <a href="https://www.gnu.org/licenses/agpl-3.0"><img src="https://img.shields.io/badge/license-AGPL_v3-blue.svg" alt="License: AGPL v3"></a>
+  <a href="https://pypi.org/project/scitex-capture/"><img src="https://img.shields.io/pypi/v/scitex-capture?label=pypi" alt="pypi"></a>
+  <a href="https://pypi.org/project/scitex-capture/"><img src="https://img.shields.io/pypi/pyversions/scitex-capture?label=python" alt="python"></a>
+  <a href="https://scitex-capture.readthedocs.io/"><img src="https://img.shields.io/readthedocs/scitex-capture?label=docs" alt="docs"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/scitex-ai/scitex-capture/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/scitex-ai/scitex-capture/ci.yml?branch=develop&label=tests" alt="tests"></a>
+  <a href="https://codecov.io/gh/scitex-ai/scitex-capture"><img src="https://img.shields.io/codecov/c/github/scitex-ai/scitex-capture/develop?label=cov" alt="cov"></a>
 </p>
 <!-- scitex-badges:end -->
 
 ---
 
-## Architecture
+## Problem and Solution
 
-```
-scitex-capture/
-├── src/scitex_capture/
-│   ├── __init__.py              # snap, start, stop, gif, get_info
-│   ├── capture.py               # ScreenshotWorker, CaptureManager
-│   ├── cli.py                   # scitex-capture CLI (Click)
-│   ├── gif.py                   # GIF creation (GifCreator)
-│   ├── grid.py                  # Grid overlay utilities
-│   ├── session.py               # Session context manager
-│   ├── utils.py                 # capture(), start_monitor(), stop_monitor()
-│   ├── _paths.py                # Canonical filesystem layout
-│   ├── _mcp/                    # MCP handlers & tool schemas
-│   ├── mcp_server.py            # Standalone MCP server (deprecated)
-│   └── powershell/              # Windows host capture scripts
-├── docs/
-│   ├── sphinx/                  # API docs (Read the Docs)
-│   └── *.png                    # Logo assets
-├── tests/                       # 252 tests pass (zero mocks)
-└── examples/
-    └── quickstart.py
+| # | Problem | Solution |
+|---|---------|----------|
+| 1 | **WSL**: Linux tools see no Windows desktop; they capture only Linux windows | **PowerShell**: `snap()` reads the Windows monitors and windows from WSL |
+| 2 | **Agents** cannot see what is on the screen | **MCP server** with 12 tools for screenshots, monitoring and GIFs |
+
+## Demo
+
+```python
+import scitex_capture as cap
+
+path = cap.snap("debug message")  # one screenshot, returns its path
+
+cap.start(interval=2)             # one every 2 s, in the background
+# ... do work ...
+cap.stop()
+cap.gif()                         # the session as an animated GIF
 ```
 
 ## Installation
 
 ```bash
-pip install scitex-capture
-pip install "scitex-capture[mcp]"          # + MCP server
-pip install "scitex-capture[playwright]"   # + browser capture
-pip install "scitex-capture[all]"          # everything
+uv pip install "scitex-capture[all]"
 ```
 
-## 2 Interfaces
+<details>
+<summary>Smaller installations</summary>
+
+```bash
+pip install scitex-capture                 # screenshots, sessions, GIFs
+pip install "scitex-capture[mcp]"          # + MCP server (Python 3.10 or later)
+pip install "scitex-capture[playwright]"   # + web pages (then: playwright install chromium)
+```
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    P["Python, CLI, MCP"] --> S["snap / start"]
+    S -->|WSL| W["PowerShell on Windows"]
+    S -->|otherwise| M["mss"]
+    S -->|url| B["Playwright"]
+    W & M & B --> F["runtime/screenshots/*.jpg"]
+    F --> G["gif()"] --> A["runtime/gifs/*.gif"]
+```
+
+<p align="center"><sub><b>Figure 1.</b> Every picture lands under <code>$SCITEX_DIR/capture/runtime/</code> (default <code>~/.scitex/capture/runtime/</code>).</sub></p>
+
+| | Windows desktop from WSL | Linux with a display | No display |
+|---|---|---|---|
+| Whole screen, one or all monitors | yes | yes | no (says why) |
+| Single window, `--app`, `list-windows`, `show-info` | yes | no | no |
+| Web page, `--url` | yes | yes | yes |
+
+<p align="center"><sub><b>Table 1.</b> What works where.</sub></p>
+
+## 3 Interfaces
 
 <details open>
 <summary><strong>Python API</strong></summary>
@@ -68,26 +95,20 @@ pip install "scitex-capture[all]"          # everything
 ```python
 import scitex_capture as cap
 
-# One-shot screenshot
-path = cap.snap("debug message")
-path = cap.snap(capture_all=True)
+cap.snap("debug message")
+cap.snap(all=True)                       # all monitors
+cap.snap(url="http://localhost:8000")    # a web page, no screen needed
+cap.get_info()                           # monitors and windows (Windows, WSL)
 
-# Inspect monitors / windows
-info = cap.get_info()
+with cap.session(interval=2):            # start and stop around a block
+    ...
 
-# Continuous session capture
-cap.start(interval=2)
-# ... do work ...
-cap.stop()
-
-# GIF from latest session
-gif_path = cap.gif()
-
-# Or from a specific session directory
 cap.create_gif_from_files(paths, "output.gif")
 cap.create_gif_from_pattern("frames_*.jpg")
 cap.create_gif_from_session("20250823_104523")
 ```
+
+Progress and errors go to standard error through `scitex-logging`; `snap()` returns the path, or `None` if it failed.
 
 </details>
 
@@ -97,51 +118,53 @@ cap.create_gif_from_session("20250823_104523")
 <br>
 
 ```bash
-scitex-capture --help
-scitex-capture "debug message"              # snap with a message
-scitex-capture --all                         # all monitors
-scitex-capture --app chrome                  # capture a specific app
-scitex-capture show-info                     # monitors, windows, desktops
-scitex-capture start-monitor --interval 2    # continuous capture loop
-scitex-capture stop-monitor                  # stop the loop
-scitex-capture make-gif                      # GIF from latest session
-scitex-capture list-windows                  # visible OS windows
-scitex-capture mcp start                     # MCP server (for AI agents)
+scitex-capture "debug message"                    # snap with a message
+scitex-capture --all                              # all monitors
+scitex-capture --app chrome                       # one window
+scitex-capture --url localhost:8000               # a web page
+scitex-capture show-info                          # monitors, windows, desktops
+scitex-capture list-windows
+scitex-capture start-monitor --interval 2 --yes   # until Ctrl+C
+scitex-capture make-gif                           # GIF of the latest session
 ```
 
 </details>
 
-## Demo
+<details>
+<summary><strong>MCP server</strong></summary>
 
-```mermaid
-sequenceDiagram
-    participant U as user / agent
-    participant C as scitex_capture
-    participant M as mss + Pillow
-    participant F as filesystem
-    U->>C: cap.start(interval=2)
-    loop every 2s
-        C->>M: grab frame
-        M-->>C: PNG bytes
-        C->>F: write frame_NNN.jpg
-    end
-    U->>C: cap.stop()
-    U->>C: cap.gif()
-    C-->>F: session.gif (animated)
+<br>
+
+```json
+{
+  "mcpServers": {
+    "scitex-capture": {
+      "command": "scitex-capture",
+      "args": ["mcp", "start", "--yes"]
+    }
+  }
+}
 ```
 
-## Status
+`scitex-capture mcp list-tools` prints the 12 tools.
 
-Standalone fork of `scitex.capture`. Core deps: Pillow + mss + click (with
-playwright + mcp as opt-ins). The umbrella package's `scitex.capture`
-import path is preserved via a `sys.modules`-alias bridge. All 252 tests pass
-with zero mocks.
+</details>
+
+## SciTeX Ecosystem
+
+```mermaid
+flowchart LR
+    L["scitex-logging"] -->|messages| C["<b>scitex-capture</b>"]
+    C -->|scitex.capture| U["scitex"]
+```
+
+<p align="center"><sub><b>Figure 2.</b> The package works alone; <code>scitex</code> re-exports it as <code>scitex.capture</code>.</sub></p>
 
 ## Part of SciTeX
 
 `scitex-capture` is part of [**SciTeX**](https://scitex.ai). Install via
-the umbrella with `pip install scitex[capture]` to use as
-`scitex.capture` (Python) or `scitex capture ...` (CLI).
+the umbrella with `pip install "scitex[capture]"` to use it as
+`scitex.capture`.
 
 >Four Freedoms for Research
 >

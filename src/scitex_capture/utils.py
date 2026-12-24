@@ -21,8 +21,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+import scitex_logging as slogging
+
 from ._paths import get_screenshots_dir, get_tmp_dir
 from .capture import CaptureManager, ScreenshotWorker
+
+log = slogging.getLogger(__name__)
 
 # Global manager instance
 _manager = CaptureManager()
@@ -110,6 +114,9 @@ def capture(
         unset.
     quality : int
         JPEG quality (1-100)
+    verbose : bool
+        Log progress and the saved path (scitex-logging, stderr). Failures
+        are logged either way.
     all : bool
         Capture all monitors
     app : str, optional
@@ -161,7 +168,7 @@ def capture(
             path = os.path.expanduser(path)
 
             if verbose:
-                print(f"📸 Capturing URL: {url}")
+                log.info(f"Capturing URL: {url}")
 
             # Check if DISPLAY is set (WSL with X11 forward causes visible browser)
             import os as _os
@@ -204,19 +211,18 @@ def capture(
 
             if Path(path).exists():
                 if verbose:
-                    print(f"📸 URL: {path}")
+                    log.info(f"URL: {path}")
                 return path
 
         except ImportError:
-            if verbose:
-                print(
-                    "⚠️  Playwright not installed: pip install 'scitex[capture-browser]'"
-                )
-            pass  # Try PowerShell fallback
+            # Try PowerShell fallback
+            log.warning(
+                "Playwright is not installed: "
+                "pip install 'scitex-capture[playwright]' && playwright install chromium"
+            )
         except Exception as e:
-            if verbose:
-                print(f"⚠️  Playwright failed: {e}")
-            pass  # Try PowerShell fallback
+            # Try PowerShell fallback
+            log.warning(f"Playwright failed: {e}")
 
         # For WSL: Fallback to Windows-side browser
         if sys.platform == "linux" and "microsoft" in os.uname().release.lower():
@@ -239,7 +245,7 @@ def capture(
                 path = os.path.expanduser(path)
 
                 if verbose:
-                    print(f"📸 Capturing URL on Windows: {url}")
+                    log.info(f"Capturing URL on Windows: {url}")
 
                 # Use PowerShell script on Windows host
                 script_dir = Path(__file__).parent / "powershell"
@@ -321,7 +327,7 @@ def capture(
                                             )
 
                                             if verbose:
-                                                print(f"📸 URL: {path}")
+                                                log.info(f"URL: {path}")
                                             return path
                                         except ImportError:
                                             # Save as PNG fallback
@@ -334,14 +340,10 @@ def capture(
                                     break
 
             except Exception as e:
-                if verbose:
-                    print(f"⚠️  PowerShell URL capture failed: {e}")
+                log.warning(f"PowerShell URL capture failed: {e}")
 
         # If all methods failed
-        if verbose:
-            print(
-                "❌ URL capture failed - Playwright not available and PowerShell failed"
-            )
+        log.error(f"URL capture failed: {url}")
         return None
 
     # Handle app-specific capture
@@ -366,12 +368,12 @@ def capture(
             result_path = _manager.capture_window(handle, path)
 
             if result_path and verbose:
-                print(f"📸 {matching_window.get('ProcessName')}: {result_path}")
+                log.info(f"{matching_window.get('ProcessName')}: {result_path}")
 
             return result_path
         else:
-            if verbose:
-                print(f"❌ App '{app}' not found in visible windows")
+            reason = info.get("error", "no visible window matches")
+            log.error(f"App '{app}' not found: {reason}")
             return None
 
     # Handle 'all' shorthand
@@ -482,17 +484,10 @@ def capture(
     if cache_dir.exists():
         _manage_cache_size(cache_dir, max_cache_gb)
 
-    # Print path for user feedback (useful in interactive sessions)
+    # Tell interactive users where the file went; callers use the return value
     final_path_str = str(final_path)
     if verbose:
-        try:
-            if category == "stderr":
-                print(f"📸 stderr: {final_path_str}")
-            else:
-                print(f"📸 stdout: {final_path_str}")
-        except:
-            # In case print fails in some environments
-            pass
+        log.info(f"{category}: {final_path_str}")
 
     return final_path_str
 
@@ -551,7 +546,7 @@ def start_monitor(
     on_error : callable, optional
         Function called with exception on errors
     verbose : bool
-        Print status messages
+        Log progress (scitex-logging, stderr)
     monitor_id : int
         Monitor number to capture (0-based index, default: 0 for primary monitor)
     capture_all : bool
@@ -569,7 +564,7 @@ def start_monitor(
 
     >>> # With event hooks
     >>> capture.start(
-    ...     on_capture=lambda path: print(f"Saved: {path}"),
+    ...     on_capture=saved_paths.append,
     ...     on_error=lambda e: logging.error(e)
     ... )
 

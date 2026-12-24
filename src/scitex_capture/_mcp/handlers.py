@@ -74,7 +74,13 @@ async def capture_screenshot_handler(
         path = await loop.run_in_executor(None, do_capture)
 
         if not path:
-            return {"success": False, "error": "Failed to capture screenshot"}
+            from ..capture import no_screen_reason
+
+            reason = no_screen_reason() or "see the server's standard error"
+            return {
+                "success": False,
+                "error": f"Failed to capture screenshot: {reason}",
+            }
 
         category = "stderr" if "-stderr.jpg" in path else "stdout"
         result = {
@@ -384,6 +390,8 @@ async def get_info_handler() -> dict:
 
         loop = asyncio.get_event_loop()
         info = await loop.run_in_executor(None, capture.get_info)
+        if "error" in info:
+            return {"success": False, "error": info["error"]}
         return {
             "success": True,
             "monitors": info.get("Monitors", {}),
@@ -400,6 +408,8 @@ async def list_windows_handler() -> dict:
 
         loop = asyncio.get_event_loop()
         info = await loop.run_in_executor(None, capture.get_info)
+        if "error" in info:
+            return {"success": False, "error": info["error"]}
         windows = info.get("Windows", {}).get("Details", [])
         formatted = [
             {

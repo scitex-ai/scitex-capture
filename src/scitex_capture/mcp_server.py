@@ -31,46 +31,33 @@ warnings.warn(
 
 import asyncio
 import base64
+import contextlib
+import io
+import shutil
+import sys
 from datetime import datetime
 from pathlib import Path
 
-# Graceful MCP dependency handling
-from scitex_dev import try_import_optional
+import scitex_logging as slogging
 
-types = try_import_optional("mcp.types", extra="mcp", pkg="mcp")
-_mcp_server_mod = try_import_optional("mcp.server", extra="mcp", pkg="mcp")
-_mcp_models_mod = try_import_optional("mcp.server.models", extra="mcp", pkg="mcp")
-_mcp_stdio_mod = try_import_optional("mcp.server.stdio", extra="mcp", pkg="mcp")
+try:
+    import anyio
+    from mcp import types
+    from mcp.server import NotificationOptions, Server
+    from mcp.server.lowlevel.helper_types import ReadResourceContents
+    from mcp.server.models import InitializationOptions
+    from mcp.server.stdio import stdio_server
 
-NotificationOptions = (
-    getattr(_mcp_server_mod, "NotificationOptions", None)
-    if _mcp_server_mod is not None
-    else None
-)
-Server = getattr(_mcp_server_mod, "Server", None) if _mcp_server_mod is not None else None
-InitializationOptions = (
-    getattr(_mcp_models_mod, "InitializationOptions", None)
-    if _mcp_models_mod is not None
-    else None
-)
-stdio_server = (
-    getattr(_mcp_stdio_mod, "stdio_server", None)
-    if _mcp_stdio_mod is not None
-    else None
-)
-
-MCP_AVAILABLE = all(
-    obj is not None
-    for obj in (types, Server, NotificationOptions, InitializationOptions, stdio_server)
-)
-
-# Directory configuration
-import os
-import shutil
+    MCP_AVAILABLE = True
+except ImportError:
+    MCP_AVAILABLE = False
 
 import scitex_capture as capture
 
-from ._paths import get_capture_root, get_screenshots_dir
+from ._paths import get_screenshots_dir
+from .capture import no_screen_reason
+
+log = slogging.getLogger(__name__)
 
 # Legacy on-disk location, kept only so historical screenshots can be
 # migrated forward on first run.
@@ -99,9 +86,9 @@ def get_capture_dir() -> Path:
             try:
                 for img in old_dir.glob("*.jpg"):
                     shutil.move(str(img), str(new_dir / img.name))
-                print(f"Migrated screenshots from {old_dir} to {new_dir}")
+                log.info(f"Migrated screenshots from {old_dir} to {new_dir}")
             except Exception as e:
-                print(f"Warning: Could not migrate some files: {e}")
+                log.warning(f"Could not migrate some files: {e}")
 
     return new_dir
 
@@ -116,259 +103,9 @@ class CaptureServer:
     def setup_handlers(self):
         @self.server.list_tools()
         async def handle_list_tools():
-            return [
-                types.Tool(
-                    name="capture_screenshot",
-                    description="Capture screenshot - monitor, window, browser, or everything including Windows screens from WSL",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {
-                            "message": {
-                                "type": "string",
-                                "description": "Optional message to include in filename",
-                            },
-                            "monitor_id": {
-                                "type": "integer",
-                                "description": "Monitor number (0-based, default: 0 for primary monitor)",
-                                "default": 0,
-                            },
-                            "all": {
-                                "type": "boolean",
-                                "description": "Capture all monitors (shorthand)",
-                                "default": False,
-                            },
-                            "app": {
-                                "type": "string",
-                                "description": "App name to capture (e.g., 'chrome', 'code')",
-                            },
-                            "url": {
-                                "type": "string",
-                                "description": "URL to capture (e.g., '127.0.0.1:8000' or 'http://localhost:3000')",
-                            },
-                            "quality": {
-                                "type": "integer",
-                                "description": "JPEG quality (1-100, default: 85)",
-                                "minimum": 1,
-                                "maximum": 100,
-                                "default": 85,
-                            },
-                            "return_base64": {
-                                "type": "boolean",
-                                "description": "Return screenshot as base64 string",
-                                "default": False,
-                            },
-                        },
-                    },
-                ),
-                types.Tool(
-                    name="start_monitoring",
-                    description="Start continuous screenshot monitoring at regular intervals",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {
-                            "interval": {
-                                "type": "number",
-                                "description": "Seconds between captures (default: 1.0)",
-                                "minimum": 0.1,
-                                "default": 1.0,
-                            },
-                            "monitor_id": {
-                                "type": "integer",
-                                "description": "Monitor number (0-based, default: 0 for primary monitor)",
-                                "default": 0,
-                            },
-                            "capture_all": {
-                                "type": "boolean",
-                                "description": "Capture all monitors combined into single image (overrides monitor_id)",
-                                "default": False,
-                            },
-                            "output_dir": {
-                                "type": "string",
-                                "description": "Directory for screenshots (default: $SCITEX_DIR/capture/runtime/screenshots/)",
-                            },
-                            "quality": {
-                                "type": "integer",
-                                "description": "JPEG quality (1-100, default: 60)",
-                                "minimum": 1,
-                                "maximum": 100,
-                                "default": 60,
-                            },
-                            "verbose": {
-                                "type": "boolean",
-                                "description": "Show capture messages",
-                                "default": True,
-                            },
-                        },
-                    },
-                ),
-                types.Tool(
-                    name="stop_monitoring",
-                    description="Stop continuous screenshot monitoring",
-                    inputSchema={"type": "object", "properties": {}},
-                ),
-                types.Tool(
-                    name="get_monitoring_status",
-                    description="Get current monitoring status and statistics",
-                    inputSchema={"type": "object", "properties": {}},
-                ),
-                types.Tool(
-                    name="analyze_screenshot",
-                    description="Analyze a screenshot for error indicators (stdout/stderr categorization)",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {
-                            "path": {
-                                "type": "string",
-                                "description": "Path to screenshot to analyze",
-                            }
-                        },
-                        "required": ["path"],
-                    },
-                ),
-                types.Tool(
-                    name="list_recent_screenshots",
-                    description="List recent screenshots from cache",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {
-                            "limit": {
-                                "type": "integer",
-                                "description": "Maximum number of screenshots to list",
-                                "default": 10,
-                                "minimum": 1,
-                                "maximum": 100,
-                            },
-                            "category": {
-                                "type": "string",
-                                "description": "Filter by category (stdout/stderr)",
-                                "enum": ["stdout", "stderr", "all"],
-                                "default": "all",
-                            },
-                        },
-                    },
-                ),
-                types.Tool(
-                    name="clear_cache",
-                    description="Clear screenshot cache or manage cache size",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {
-                            "max_size_gb": {
-                                "type": "number",
-                                "description": "Keep cache under this size in GB (removes oldest files)",
-                                "minimum": 0.001,
-                                "default": 1.0,
-                            },
-                            "clear_all": {
-                                "type": "boolean",
-                                "description": "Remove all cached screenshots",
-                                "default": False,
-                            },
-                        },
-                    },
-                ),
-                types.Tool(
-                    name="create_gif",
-                    description="Create an animated GIF from screenshots to summarize sessions or workflows",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {
-                            "session_id": {
-                                "type": "string",
-                                "description": "Session ID to create GIF from (e.g., '20250823_104523'). Use 'latest' for most recent session.",
-                            },
-                            "image_paths": {
-                                "type": "array",
-                                "items": {"type": "string"},
-                                "description": "List of image file paths to create GIF from (alternative to session_id)",
-                            },
-                            "pattern": {
-                                "type": "string",
-                                "description": "Glob pattern for images to include (alternative to session_id/image_paths)",
-                            },
-                            "output_path": {
-                                "type": "string",
-                                "description": "Output GIF file path (auto-generated if not specified)",
-                            },
-                            "duration": {
-                                "type": "number",
-                                "description": "Duration per frame in seconds (default: 0.5)",
-                                "minimum": 0.1,
-                                "maximum": 5.0,
-                                "default": 0.5,
-                            },
-                            "optimize": {
-                                "type": "boolean",
-                                "description": "Optimize GIF for smaller file size (default: true)",
-                                "default": True,
-                            },
-                            "max_frames": {
-                                "type": "integer",
-                                "description": "Maximum number of frames to include (default: no limit)",
-                                "minimum": 1,
-                                "maximum": 100,
-                            },
-                        },
-                    },
-                ),
-                types.Tool(
-                    name="list_sessions",
-                    description="List available monitoring sessions that can be converted to GIFs",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {
-                            "limit": {
-                                "type": "integer",
-                                "description": "Maximum number of sessions to list (default: 10)",
-                                "minimum": 1,
-                                "maximum": 50,
-                                "default": 10,
-                            }
-                        },
-                    },
-                ),
-                types.Tool(
-                    name="get_info",
-                    description="Enumerate all monitors, virtual desktops, and visible windows",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {},
-                    },
-                ),
-                types.Tool(
-                    name="list_windows",
-                    description="List all visible windows with their handles and process names",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {},
-                    },
-                ),
-                types.Tool(
-                    name="capture_window",
-                    description="Capture a specific window by its handle",
-                    inputSchema={
-                        "type": "object",
-                        "properties": {
-                            "window_handle": {
-                                "type": "integer",
-                                "description": "Window handle from list_windows",
-                            },
-                            "output_path": {
-                                "type": "string",
-                                "description": "Optional output path for screenshot",
-                            },
-                            "quality": {
-                                "type": "integer",
-                                "description": "JPEG quality (1-100, default: 85)",
-                                "minimum": 1,
-                                "maximum": 100,
-                                "default": 85,
-                            },
-                        },
-                        "required": ["window_handle"],
-                    },
-                ),
-            ]
+            from ._mcp.tool_schemas import get_tool_schemas
+
+            return get_tool_schemas()
 
         @self.server.call_tool()
         async def handle_call_tool(name: str, arguments: dict):
@@ -434,20 +171,16 @@ class CaptureServer:
             return resources
 
         @self.server.read_resource()
-        async def handle_read_resource(uri: str):
-            if uri.startswith("screenshot://"):
-                filename = uri.replace("screenshot://", "")
-                filepath = get_capture_dir() / filename
-
-                if filepath.exists():
-                    with open(filepath, "rb") as f:
-                        content = base64.b64encode(f.read()).decode()
-
-                    return types.ResourceContent(
-                        uri=uri, mimeType="image/jpeg", content=content
-                    )
-                else:
-                    raise ValueError(f"Screenshot not found: {filename}")
+        async def handle_read_resource(uri):
+            # Compare whole URIs: the client's URL type lower-cases file names
+            for img_file in get_capture_dir().glob("*.jpg"):
+                if str(types.AnyUrl(f"screenshot://{img_file.name}")) == str(uri):
+                    return [
+                        ReadResourceContents(
+                            content=img_file.read_bytes(), mime_type="image/jpeg"
+                        )
+                    ]
+            raise ValueError(f"Screenshot not found: {uri}")
 
     async def capture_screenshot(
         self,
@@ -481,7 +214,8 @@ class CaptureServer:
             if not path:
                 return {
                     "success": False,
-                    "error": "Failed to capture screenshot",
+                    "error": "Failed to capture screenshot: "
+                    + (no_screen_reason() or "see the server's standard error"),
                 }
 
             # Determine category from filename
@@ -900,6 +634,8 @@ class CaptureServer:
         try:
             loop = asyncio.get_event_loop()
             info = await loop.run_in_executor(None, capture.get_info)
+            if "error" in info:
+                return {"success": False, "error": info["error"]}
 
             return {
                 "success": True,
@@ -916,6 +652,8 @@ class CaptureServer:
         try:
             loop = asyncio.get_event_loop()
             info = await loop.run_in_executor(None, capture.get_info)
+            if "error" in info:
+                return {"success": False, "error": info["error"]}
 
             windows = info.get("Windows", {})
             window_list = windows.get("Details", [])
@@ -969,15 +707,27 @@ class CaptureServer:
 
 
 async def _run_server():
-    """Run the MCP server (internal)."""
+    """Run the MCP server (internal).
+
+    Standard output carries the protocol and nothing else: anything that code
+    called by a tool prints goes to standard error instead.
+    """
     server = CaptureServer()
-    async with stdio_server() as (read_stream, write_stream):
+    protocol_out = anyio.wrap_file(
+        io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
+    )
+    with contextlib.redirect_stdout(sys.stderr):
+        await _serve(server, protocol_out)
+
+
+async def _serve(server, protocol_out):
+    async with stdio_server(stdout=protocol_out) as (read_stream, write_stream):
         await server.server.run(
             read_stream,
             write_stream,
             InitializationOptions(
                 server_name="scitex-capture",
-                server_version="0.2.1",
+                server_version=capture.__version__,
                 capabilities=server.server.get_capabilities(
                     notification_options=NotificationOptions(),
                     experimental_capabilities={},
@@ -989,17 +739,10 @@ async def _run_server():
 def main():
     """Main entry point for the MCP server."""
     if not MCP_AVAILABLE:
-        import sys
-
-        print("=" * 60)
-        print("MCP Server 'scitex-capture' requires the 'mcp' package.")
-        print()
-        print("Install with:")
-        print("  pip install mcp")
-        print()
-        print("Or install scitex with MCP support:")
-        print("  pip install scitex[mcp]")
-        print("=" * 60)
+        log.error(
+            "The MCP server needs the 'mcp' package: "
+            "pip install 'scitex-capture[mcp]'"
+        )
         sys.exit(1)
 
     asyncio.run(_run_server())

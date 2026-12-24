@@ -22,7 +22,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
 
+import scitex_logging as slogging
+
 from ._paths import get_gifs_dir, get_screenshots_dir
+
+log = slogging.getLogger(__name__)
 
 
 class GifCreator:
@@ -74,7 +78,7 @@ class GifCreator:
                 jpg_files = list(screenshot_dir.glob(pattern))
 
             if not jpg_files:
-                print(f"No screenshots found for session {session_id}")
+                log.warning(f"No screenshots found for session {session_id}")
                 return None
 
             # Sort by filename (which includes timestamp)
@@ -99,7 +103,7 @@ class GifCreator:
             )
 
         except Exception as e:
-            print(f"Error creating GIF from session: {e}")
+            log.error(f"Error creating GIF from session: {e}")
             return None
 
     def create_gif_from_files(
@@ -127,14 +131,14 @@ class GifCreator:
             from PIL import Image
 
             if not image_paths:
-                print("No image paths provided")
+                log.warning("No image paths provided")
                 return None
 
             # Load all images
             images = []
             for path in image_paths:
                 if not os.path.exists(path):
-                    print(f"Image not found: {path}")
+                    log.warning(f"Image not found: {path}")
                     continue
 
                 try:
@@ -144,11 +148,11 @@ class GifCreator:
                         img = img.convert("RGB")
                     images.append(img)
                 except Exception as e:
-                    print(f"Error loading image {path}: {e}")
+                    log.error(f"Error loading image {path}: {e}")
                     continue
 
             if not images:
-                print("No valid images found")
+                log.warning("No valid images found")
                 return None
 
             # Ensure all images have the same size (resize to first image size)
@@ -176,20 +180,20 @@ class GifCreator:
 
             if output_path.exists():
                 file_size = output_path.stat().st_size / 1024  # KB
-                print(
-                    f"📹 GIF created: {output_path} ({len(images)} frames, {file_size:.1f}KB)"
+                log.success(
+                    f"GIF created: {output_path} ({len(images)} frames, {file_size:.1f}KB)"
                 )
                 return str(output_path)
             else:
                 return None
 
         except ImportError:
-            print(
+            log.error(
                 "PIL (Pillow) is required for GIF creation. Install with: pip install Pillow"
             )
             return None
         except Exception as e:
-            print(f"Error creating GIF: {e}")
+            log.error(f"Error creating GIF: {e}")
             return None
 
     def create_gif_from_pattern(
@@ -219,7 +223,7 @@ class GifCreator:
             files.sort()  # Sort alphabetically
 
             if not files:
-                print(f"No files found matching pattern: {pattern}")
+                log.warning(f"No files found matching pattern: {pattern}")
                 return None
 
             # Limit frames if specified
@@ -240,7 +244,7 @@ class GifCreator:
             )
 
         except Exception as e:
-            print(f"Error creating GIF from pattern: {e}")
+            log.error(f"Error creating GIF from pattern: {e}")
             return None
 
     def get_recent_sessions(
@@ -279,7 +283,7 @@ class GifCreator:
             return sorted(sessions, reverse=True)
 
         except Exception as e:
-            print(f"Error getting recent sessions: {e}")
+            log.error(f"Error getting recent sessions: {e}")
             return []
 
     def create_gif_from_recent_session(
@@ -304,11 +308,11 @@ class GifCreator:
         sessions = self.get_recent_sessions(screenshot_dir)
 
         if not sessions:
-            print("No monitoring sessions found")
+            log.warning("No monitoring sessions found")
             return None
 
         latest_session = sessions[0]
-        print(f"Creating GIF from latest session: {latest_session}")
+        log.info(f"Creating GIF from latest session: {latest_session}")
 
         return self.create_gif_from_session(
             session_id=latest_session,

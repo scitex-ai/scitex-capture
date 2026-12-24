@@ -43,7 +43,7 @@ capture.snap("checkpoint_1")
 capture.snap("important_state", quality=95)
 
 # Specific monitor
-capture.snap("monitor_2", monitor=1)
+capture.snap("monitor_2", monitor_id=1)
 
 # All monitors
 capture.snap("all_screens", capture_all=True)
@@ -108,16 +108,16 @@ if windows:
 The module includes an MCP server (`mcp_server.py`) that exposes scitex.capture functionality to AI agents via the Model Context Protocol.
 
 ### MCP Functions Available:
-- `mcp__cammy__capture_screenshot` - Single screenshots
-- `mcp__cammy__start_monitoring` - Start continuous capture
-- `mcp__cammy__stop_monitoring` - Stop continuous capture
-- `mcp__cammy__get_monitoring_status` - Get status
-- `mcp__cammy__create_gif` - Create GIF from sessions
-- `mcp__cammy__list_sessions` - List available sessions
-- `mcp__cammy__get_info` - Get system information
-- `mcp__cammy__list_windows` - List all windows
-- `mcp__cammy__capture_window` - Capture specific window
-- And more...
+- `capture_screenshot` - Single screenshots
+- `start_monitoring` - Start continuous capture
+- `stop_monitoring` - Stop continuous capture
+- `get_monitoring_status` - Get status
+- `create_gif` - Create GIF from sessions
+- `list_sessions` - List available sessions
+- `get_info` - Get system information
+- `list_windows` - List all windows
+- `capture_window` - Capture specific window
+- `scitex-capture mcp list-tools` prints all 12
 
 ## Features
 
@@ -138,7 +138,7 @@ from scitex.capture import utils
 
 utils.capture(
     message="custom_location",
-    output_dir="/my/custom/path",
+    path="/my/custom/path/shot.jpg",
     quality=90
 )
 ```
@@ -215,11 +215,8 @@ python -m scitex_capture --all "all_screens"
 # Capture specific app
 python -m scitex_capture --app chrome "browser_state"
 
-# Start monitoring (interactive, requires --yes)
+# Start monitoring (until Ctrl+C, requires --yes)
 python -m scitex_capture start-monitor --interval 2 --yes
-
-# Stop monitoring
-python -m scitex_capture stop-monitor --yes
 
 # Create GIF from latest session
 python -m scitex_capture make-gif
@@ -262,9 +259,7 @@ python -m scitex_capture list-windows
 
 ## Examples
 
-See `examples/capture_examples/` for comprehensive usage examples:
-- `basic_usage.py` - Core functionality demos
-- `debugging_workflow.py` - Practical debugging scenarios
+See `examples/quickstart.py`.
 
 ## Technical Details
 
@@ -283,7 +278,3 @@ Located in `powershell/` directory:
 ## See Also
 
 - [README.md](../../README.md) — standalone package docs
-- Examples: `examples/quickstart.py`
-- Configuration: `$SCITEX_DIR/capture/config.yaml`
-
-EOF
