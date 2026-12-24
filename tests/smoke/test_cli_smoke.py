@@ -68,7 +68,7 @@ def test_screenshot_without_a_screen_says_why(env, flags):
     # Act
     result = _run(env, "message", *flags)
     # Assert
-    assert "this machine has no screen" in result.stderr
+    assert "there is no X display" in result.stderr
 
 
 @needs_no_windows

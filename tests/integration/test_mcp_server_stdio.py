@@ -133,7 +133,7 @@ def test_screenshot_without_a_screen_returns_the_reason(server_command, server_e
     # Act
     answer = _with_client(server_command, server_env, snap)
     # Assert
-    assert "no screen" in answer["error"]
+    assert "no X display" in answer["error"]
 
 
 def test_client_reads_a_screenshot_resource(server_command, server_env, tmp_path):

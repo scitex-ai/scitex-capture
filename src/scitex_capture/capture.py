@@ -35,10 +35,10 @@ def no_screen_reason() -> Optional[str]:
     """Say why this machine has no screen to capture, or return None."""
     if sys.platform != "linux" or "microsoft" in os.uname().release.lower():
         return None
-    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+    if os.environ.get("DISPLAY"):  # mss and scrot both need an X display
         return None
     return (
-        "this machine has no screen (neither DISPLAY nor WAYLAND_DISPLAY is set). "
+        "there is no X display to capture (DISPLAY is not set). "
         "Use --url / url= to capture a web page without a screen, or run under "
         "xvfb-run."
     )
