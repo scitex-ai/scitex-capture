@@ -124,7 +124,8 @@ scitex-capture --app chrome                       # one window
 scitex-capture --url localhost:8000               # a web page
 scitex-capture show-info                          # monitors, windows, desktops
 scitex-capture list-windows
-scitex-capture start-monitor --interval 2 --yes   # until Ctrl+C
+scitex-capture start-monitor --interval 2 --yes   # until Ctrl+C or stop-monitor
+scitex-capture stop-monitor --yes                 # from another terminal
 scitex-capture make-gif                           # GIF of the latest session
 ```
 

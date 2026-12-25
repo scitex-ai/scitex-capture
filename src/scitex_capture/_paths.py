@@ -46,8 +46,8 @@ def _scitex_base() -> Path:
 def get_capture_root() -> Path:
     """Return the scitex-capture package root, ``$SCITEX_DIR/capture``.
 
-    The root itself is reserved for tracked inputs (config.yaml,
-    etc.). All writes must go through ``get_runtime_dir(...)``.
+    The root itself is reserved for tracked inputs. All writes must
+    go through ``get_runtime_dir(...)``.
     """
     return _scitex_base() / "capture"
 

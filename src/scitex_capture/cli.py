@@ -47,9 +47,17 @@ class _MessageGroup(click.Group):
             if isinstance(param, click.Option) and not param.is_flag
             for name in param.opts
         }
+
+        def value_follows(arg):
+            if arg.startswith("--"):
+                return arg in takes_value
+            # Short options may be joined: -qo PATH, but -oPATH holds its value
+            first = next((c for c in arg[1:] if f"-{c}" in takes_value), None)
+            return first is not None and arg.index(first) == len(arg) - 1
+
         i = 0
         while i < len(args) and args[i].startswith("-") and args[i] != "--":
-            i += 2 if args[i] in takes_value else 1
+            i += 2 if value_follows(args[i]) else 1
         if i < len(args) and args[i] in self.commands:
             args = [*args[:i], "", *args[i:]]  # an empty MESSAGE, then the command
         else:
@@ -93,15 +101,8 @@ def main(
     """scitex-capture — AI's Camera: capture screenshots from anywhere.
 
     \b
-    Configuration precedence (highest -> lowest):
-      1. Explicit CLI flags
-      2. ./config.yaml (project-local)
-      3. $SCITEX_CAPTURE_CONFIG (path to a YAML file)
-      4. ~/.scitex/capture/config.yaml (user-wide)
-      5. Built-in defaults
-
-    \b
     Default action: capture a screenshot.
+    Files go to $SCITEX_DIR/capture/runtime/ (default ~/.scitex/capture/runtime/).
 
     \b
     Example:
@@ -263,27 +264,32 @@ def start_monitor(interval, monitor, all_monitors, quiet, yes, dry_run):
             err=True,
         )
         sys.exit(2)
-    click.echo(f"\U0001f4f8 Starting monitoring (interval: {interval}s)...")
-    capture.start(
-        interval=interval,
-        verbose=not quiet,
-        monitor_id=monitor,
-        capture_all=all_monitors,
-    )
-    click.echo(
-        "\u2705 Monitoring started. Press Ctrl+C to stop."
-    )
+    import time
+
+    from ._monitor_control import RunningMonitor
     from ._paths import get_screenshots_dir
 
-    click.echo(f"\U0001f4c1 Saving to: {get_screenshots_dir()}")
-    try:
-        import time
-
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        capture.stop()
-        click.echo("\n\u2705 Monitoring stopped")
+    click.echo(f"\U0001f4f8 Starting monitoring (interval: {interval}s)...")
+    with RunningMonitor() as running:
+        capture.start(
+            interval=interval,
+            verbose=not quiet,
+            monitor_id=monitor,
+            capture_all=all_monitors,
+        )
+        click.echo(
+            "\u2705 Monitoring started. Press Ctrl+C to stop, or run "
+            "`scitex-capture stop-monitor --yes` in another terminal."
+        )
+        click.echo(f"\U0001f4c1 Saving to: {get_screenshots_dir()}")
+        try:
+            while not running.stop_requested:
+                time.sleep(0.2)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            capture.stop()
+    click.echo("\n\u2705 Monitoring stopped")
 
 
 @main.command("stop-monitor")
@@ -301,22 +307,30 @@ def start_monitor(interval, monitor, all_monitors, quiet, yes, dry_run):
     help="Show what would be stopped without acting.",
 )
 def stop_monitor(yes, dry_run):
-    """Stop a running scitex-capture monitor.
+    """Stop every running start-monitor, also those of other terminals.
 
     \b
     Example:
         $ scitex-capture stop-monitor --yes
     """
-    import scitex_capture as capture
+    from ._monitor_control import running_monitors, stop_running_monitors
 
     if dry_run:
-        click.echo("Dry-run: would call capture.stop().")
+        names = ", ".join(running_monitors()) or "nothing, no monitor is running"
+        click.echo(f"Dry-run: would stop {names}.")
         return
     if not yes:
         click.echo("Refusing to stop monitor without --yes/-y.", err=True)
         sys.exit(2)
-    capture.stop()
-    click.echo("\u2705 Monitoring stopped")
+    stopped, silent = stop_running_monitors()
+    for name in stopped:
+        click.echo(f"\u2705 Monitoring stopped: {name}")
+    if silent:
+        raise click.ClickException(
+            f"no answer from {', '.join(silent)} (the process has probably ended)"
+        )
+    if not stopped:
+        click.echo("No monitor is running.")
 
 
 @main.command("make-gif")
@@ -417,12 +431,12 @@ def list_python_apis(as_json):
         $ scitex-capture list-python-apis
         $ scitex-capture list-python-apis --json
     """
+    import scitex_capture as capture
+
     apis = [
-        "scitex_capture.snap",
-        "scitex_capture.start",
-        "scitex_capture.stop",
-        "scitex_capture.gif",
-        "scitex_capture.get_info",
+        f"scitex_capture.{name}"
+        for name in capture.__all__
+        if callable(getattr(capture, name))
     ]
     if as_json:
         click.echo(json.dumps({"apis": apis}, indent=2))

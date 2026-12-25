@@ -190,7 +190,7 @@ Default cache location: `$SCITEX_DIR/capture/runtime/screenshots/`
 (falls back to `~/.scitex/capture/runtime/screenshots/`). Assembled
 GIFs land alongside in `runtime/gifs/`. The package root
 `$SCITEX_DIR/capture/` itself is reserved for tracked declarative
-inputs (e.g. `config.yaml`); never write outside `runtime/<category>/`.
+inputs; never write outside `runtime/<category>/`.
 See `scitex-dev` skill `general/01_ecosystem_06_local-state-directories.md`.
 
 Quality settings:
@@ -215,8 +215,11 @@ python -m scitex_capture --all "all_screens"
 # Capture specific app
 python -m scitex_capture --app chrome "browser_state"
 
-# Start monitoring (until Ctrl+C, requires --yes)
+# Start monitoring (until Ctrl+C or stop-monitor, requires --yes)
 python -m scitex_capture start-monitor --interval 2 --yes
+
+# Stop it from another terminal
+python -m scitex_capture stop-monitor --yes
 
 # Create GIF from latest session
 python -m scitex_capture make-gif
