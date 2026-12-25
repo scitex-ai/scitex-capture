@@ -29,6 +29,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Failures say why, also with `verbose=False`: no display, no PowerShell,
   unknown monitor. `list-windows`, `show-info` and the matching MCP tools
   report an error where they reported zero windows.
+- `stop-monitor` stops a `start-monitor` that runs in another terminal. It
+  stopped nothing and said that it had.
+- Command line: a command is also found behind joined short options with a
+  value, such as `-qo shot.jpg list-windows`.
+- `list-python-apis` lists all public functions; it named five. `gif`,
+  `make_gif`, `start_monitor` and `stop_monitor` are in `__all__`.
+- The help no longer names configuration files, which were never read.
+- `create_gif_handler` writes a GIF of given images to `runtime/gifs/` like
+  every other GIF, not among the screenshots.
 
 ### Changed
 

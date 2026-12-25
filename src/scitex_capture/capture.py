@@ -228,7 +228,7 @@ class ScreenshotWorker:
 
         Args:
             filepath: Path to save the screenshot
-            monitor: Monitor number to capture (1-based index)
+            monitor: Monitor number to capture (0-based index)
             capture_all: If True, capture all monitors combined
         """
         try:
