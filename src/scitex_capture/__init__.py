@@ -117,12 +117,15 @@ __all__ = [
     "cpt",  # Legacy
     "start",
     "stop",
+    "start_monitor",
+    "stop_monitor",
     "session",
     "get_info",  # Primary: get all display info
     "list_windows",  # Alternative: focus on windows
-    "get_info",  # Legacy
     "get_display_info",  # Legacy
     "capture_window",
+    "gif",  # Primary: GIF of the latest session
+    "make_gif",  # Alternative
     "create_gif_from_session",
     "create_gif_from_files",
     "create_gif_from_pattern",

@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] scitex-capture CLI Reference
-  [DETAILS] Top-level subcommands of the `scitex-capture` CLI — info, list-windows, monitor (start/stop), gif, mcp, list-python-apis.
+  [DETAILS] Top-level subcommands of the `scitex-capture` CLI — show-info, list-windows, start-monitor / stop-monitor, make-gif, mcp, skills, list-python-apis.
 tags: [scitex-capture-cli-reference]
 ---
 
@@ -19,17 +19,19 @@ tags: [scitex-capture-cli-reference]
 | `scitex-capture --url <url>`               | Capture a browser page                 |
 | `scitex-capture show-info`                 | Show detected monitors, windows, etc.  |
 | `scitex-capture list-windows`              | List visible OS windows                |
-| `scitex-capture start-monitor`             | Capture until Ctrl+C (needs `--yes`)   |
+| `scitex-capture start-monitor`             | Capture until Ctrl+C or `stop-monitor` |
+| `scitex-capture stop-monitor`              | Stop every running `start-monitor`     |
 | `scitex-capture make-gif`                  | Assemble latest session frames into GIF|
 | `scitex-capture mcp start --yes`           | Start MCP server (stdio) for AI agents |
 | `scitex-capture mcp list-tools`            | List exposed MCP tools                 |
 | `scitex-capture list-python-apis`          | Inventory the Python API surface       |
 | `scitex-capture skills list`               | List bundled skill files               |
 | `scitex-capture skills get <name>`         | Print one bundled skill                |
-| `scitex-capture skills install`            | Copy skills to `~/.claude/skills/`     |
+| `scitex-capture skills install`            | Copy to `~/.claude/skills/scitex-capture` |
 
-Most commands accept `--json` for machine-readable output and `--yes` /
-`--dry-run` where actions are destructive.
+Commands that print results accept `--json`. `start-monitor`, `stop-monitor`
+and `mcp start` need `--yes`; with `--dry-run` they only say what they would do.
+For a message with the name of a command write `scitex-capture -- mcp`.
 
 ## Examples
 

@@ -330,8 +330,10 @@ async def create_gif_handler(
                 )
         elif image_paths:
             if not output_path:
+                from .._paths import get_gifs_dir
+
                 output_path = str(
-                    _get_capture_dir() / f"gif_{datetime.now():%Y%m%d_%H%M%S}.gif"
+                    get_gifs_dir() / f"gif_{datetime.now():%Y%m%d_%H%M%S}.gif"
                 )
             result = await loop.run_in_executor(
                 None,
