@@ -24,7 +24,24 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+import scitex_logging as slogging
+
 from ._paths import get_screenshots_dir
+
+log = slogging.getLogger(__name__)
+
+
+def no_screen_reason() -> Optional[str]:
+    """Say why this machine has no screen to capture, or return None."""
+    if sys.platform != "linux" or "microsoft" in os.uname().release.lower():
+        return None
+    if os.environ.get("DISPLAY"):  # mss and scrot both need an X display
+        return None
+    return (
+        "there is no X display to capture (DISPLAY is not set). "
+        "Use --url / url= to capture a web page without a screen, or run under "
+        "xvfb-run."
+    )
 
 
 class ScreenshotWorker:
@@ -55,7 +72,7 @@ class ScreenshotWorker:
         interval_sec : float
             Seconds between screenshots (default: 1.0)
         verbose : bool
-            Print screenshot paths in runtime log
+            Log progress and every screenshot path (scitex-logging, stderr)
         use_jpeg : bool
             Use JPEG compression for smaller files (default: True)
         jpeg_quality : int
@@ -92,7 +109,7 @@ class ScreenshotWorker:
         """Start the screenshot worker thread."""
         if self.running:
             if self.verbose:
-                print("⚠️ Worker already running")
+                log.warning("Worker already running")
             return
 
         self.running = True
@@ -107,8 +124,8 @@ class ScreenshotWorker:
 
         if self.verbose:
             ext = "jpg" if self.use_jpeg else "png"
-            print(
-                f"📸 Started: {self.output_dir}/{self.session_id}_NNNN_*.{ext} (interval: {self.interval_sec}s)"
+            log.info(
+                f"Started: {self.output_dir}/{self.session_id}_NNNN_*.{ext} (interval: {self.interval_sec}s)"
             )
 
     def stop(self):
@@ -122,8 +139,8 @@ class ScreenshotWorker:
             self.worker_thread.join(timeout=2)
 
         if self.verbose:
-            print(
-                f"📸 Stopped: {self.screenshot_count} screenshots in {self.output_dir}"
+            log.info(
+                f"Stopped: {self.screenshot_count} screenshots in {self.output_dir}"
             )
 
     def _worker_loop(self):
@@ -142,27 +159,24 @@ class ScreenshotWorker:
                     if screenshot_path:
                         if self.verbose:
                             # Simple one-line output
-                            print(f"📸 {screenshot_path}")
+                            log.info(screenshot_path)
 
                         # Call on_capture callback if provided
                         if self.on_capture:
                             try:
                                 self.on_capture(screenshot_path)
                             except Exception as cb_error:
-                                if self.verbose:
-                                    print(f"⚠️ Callback error: {cb_error}")
+                                log.error(f"on_capture callback failed: {cb_error}")
 
                 except Exception as e:
-                    if self.verbose:
-                        print(f"❌ Error: {e}")
+                    log.error(f"Screenshot failed: {e}")
 
                     # Call on_error callback if provided
                     if self.on_error:
                         try:
                             self.on_error(e)
                         except Exception as cb_error:
-                            if self.verbose:
-                                print(f"⚠️ Error callback failed: {cb_error}")
+                            log.error(f"on_error callback failed: {cb_error}")
 
                 # Schedule next capture
                 next_capture_time = current_time + self.interval_sec
@@ -200,8 +214,7 @@ class ScreenshotWorker:
             return None
 
         except Exception as e:
-            if self.verbose:
-                print(f"❌ Screenshot failed: {e}")
+            log.error(f"Screenshot failed: {e}")
             return None
 
     def _is_wsl(self) -> bool:
@@ -324,18 +337,14 @@ class ScreenshotWorker:
             return self._capture_windows_screen_inline(filepath)
 
         except Exception as e:
-            if self.verbose:
-                print(f"❌ Windows screen capture error: {e}")
-                import traceback
-
-                traceback.print_exc()
+            log.error(f"Windows screen capture failed: {e}", exc_info=self.verbose)
         return False
 
     def _capture_windows_screen_inline(self, filepath: Path) -> bool:
         """Fallback inline PowerShell capture (when .ps1 files not available)."""
         try:
             if self.verbose:
-                print("🔍 Attempting inline PowerShell capture...")
+                log.info("Attempting inline PowerShell capture")
             # Use base64 encoding to avoid path issues (most reliable for WSL)
             # Now with DPI awareness for proper high-resolution capture
             ps_script = """
@@ -395,43 +404,35 @@ class ScreenshotWorker:
                     if path == "powershell.exe":
                         # In PATH - use it directly
                         ps_exe = path
-                        if self.verbose:
-                            print(f"✓ Found PowerShell in PATH")
                         break
                     elif test_path.exists() or Path(path).exists():
                         ps_exe = path
-                        if self.verbose:
-                            print(f"✓ Found PowerShell at {path}")
                         break
                 except:
                     continue
 
             if not ps_exe:
-                if self.verbose:
-                    print("❌ PowerShell executable not found")
+                log.error("PowerShell executable not found")
                 return False
 
             if self.verbose:
-                print(f"✓ Using PowerShell: {ps_exe}")
+                log.info(f"Using PowerShell: {ps_exe}")
 
             # Execute PowerShell
             cmd = [ps_exe, "-NoProfile", "-Command", ps_script]
-
-            if self.verbose:
-                print("🔄 Executing PowerShell script...")
 
             try:
                 result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
 
                 if self.verbose:
-                    print(f"✓ PowerShell return code: {result.returncode}")
-                    if result.stderr:
-                        print(f"PowerShell stderr: {result.stderr[:500]}")
-                    if result.stdout:
-                        print(f"✓ PowerShell stdout length: {len(result.stdout)} chars")
-            except subprocess.TimeoutExpired as e:
-                if self.verbose:
-                    print(f"❌ PowerShell timeout after 10s")
+                    log.info(
+                        f"PowerShell return code: {result.returncode}, "
+                        f"output: {len(result.stdout)} characters"
+                    )
+                if result.returncode != 0:
+                    log.error(f"PowerShell capture failed: {result.stderr[:500]}")
+            except subprocess.TimeoutExpired:
+                log.error("PowerShell capture timed out after 10 s")
                 return False
 
             if result.returncode == 0 and result.stdout.strip():
@@ -471,8 +472,8 @@ class ScreenshotWorker:
                         f.write(png_data)
 
                 return filepath.exists()
-        except Exception:
-            pass
+        except Exception as e:
+            log.error(f"Inline PowerShell capture failed: {e}")
         return False
 
     def _capture_native_screen(self, filepath: Path) -> bool:
@@ -481,13 +482,19 @@ class ScreenshotWorker:
             # Try mss first
             try:
                 import mss
+                import mss.tools
 
                 with mss.mss() as sct:
-                    # Capture primary monitor
-                    monitor = (
-                        sct.monitors[1] if len(sct.monitors) > 1 else sct.monitors[0]
-                    )
-                    screenshot = sct.grab(monitor)
+                    # mss lists all monitors combined first, then each monitor
+                    index = 0 if self.capture_all else self.monitor + 1
+                    if not 0 <= index < len(sct.monitors):
+                        log.error(
+                            f"Monitor {self.monitor} does not exist: "
+                            f"{len(sct.monitors) - 1} monitor(s) found, "
+                            "counted from 0"
+                        )
+                        return False
+                    screenshot = sct.grab(sct.monitors[index])
 
                     if self.use_jpeg:
                         # Convert to PIL for JPEG saving
@@ -528,8 +535,7 @@ class ScreenshotWorker:
             return result.returncode == 0 and filepath.exists()
 
         except Exception as e:
-            if self.verbose:
-                print(f"❌ Native screen capture failed: {e}")
+            log.error(f"Screen capture failed: {no_screen_reason() or e}")
         return False
 
     def get_status(self) -> dict:
@@ -565,7 +571,7 @@ class CaptureManager:
     ) -> ScreenshotWorker:
         """Start continuous screen capture."""
         if self.worker and self.worker.running:
-            print("Capture already running")
+            log.warning("Capture already running")
             return self.worker
 
         if output_dir is None:

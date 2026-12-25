@@ -7,6 +7,35 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-25
+
+### Fixed
+
+- Command line: subcommands run again. Every subcommand name was read as the
+  screenshot message, so `scitex-capture mcp start` failed and
+  `scitex-capture list-windows` took a screenshot. Options may now stand
+  before or after the message.
+- Command line: a successful screenshot exits 0 (it exited 1) and `--json`
+  prints only JSON on standard output.
+- MCP server: it starts without `scitex-dev`, which it imported without
+  declaring; standard output carries only protocol messages (`mcp start`
+  printed a setup text there first); screenshot resources can be read; the
+  server reports the package version.
+- `mcp` is limited to `>=1.10,<2`: version 2 renamed `Tool.inputSchema`, and
+  versions before 1.10 garble the tool results.
+- `mcp list-tools` prints the 12 real tools instead of three fixed names.
+- Screen capture outside Windows honours `monitor_id` and `all`, and refuses a
+  monitor that does not exist. It always captured the first one.
+- Failures say why, also with `verbose=False`: no display, no PowerShell,
+  unknown monitor. `list-windows`, `show-info` and the matching MCP tools
+  report an error where they reported zero windows.
+
+### Changed
+
+- Progress and errors go to standard error through `scitex-logging` (new
+  dependency) instead of `print`.
+- CI installs one fixed set of extras and stops if that fails.
+
 ## [0.1.4] - 2026-05-26
 
 - De-mock entire test suite: replace all unittest.mock/patch with real

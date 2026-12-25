@@ -33,7 +33,32 @@ def _print_help_recursive(ctx: click.Context, _param, value):
     ctx.exit(0)
 
 
+class _MessageGroup(click.Group):
+    """Group whose first word is a subcommand if one has that name, else MESSAGE.
+
+    Click would otherwise always read the first word as MESSAGE, so that
+    ``scitex-capture mcp start`` looked for a command named ``start``.
+    """
+
+    def parse_args(self, ctx, args):
+        takes_value = {
+            name
+            for param in self.params
+            if isinstance(param, click.Option) and not param.is_flag
+            for name in param.opts
+        }
+        i = 0
+        while i < len(args) and args[i].startswith("-") and args[i] != "--":
+            i += 2 if args[i] in takes_value else 1
+        if i < len(args) and args[i] in self.commands:
+            args = [*args[:i], "", *args[i:]]  # an empty MESSAGE, then the command
+        else:
+            ctx.allow_interspersed_args = True  # options may follow MESSAGE
+        return super().parse_args(ctx, args)
+
+
 @click.group(
+    cls=_MessageGroup,
     invoke_without_command=True,
     context_settings={"help_option_names": ["-h", "--help"]},
 )
@@ -85,7 +110,7 @@ def main(
         $ scitex-capture --app chrome
         $ scitex-capture "release-shot"             # message → filename
         $ scitex-capture list-windows
-        $ scitex-capture start-monitor --interval 2
+        $ scitex-capture start-monitor --interval 2 --yes
         $ scitex-capture make-gif
     """
     ctx.ensure_object(dict)
@@ -98,7 +123,7 @@ def main(
     verbose = not quiet
     try:
         path = capture.snap(
-            message=message,
+            message=message or None,
             path=output,
             quality=quality,
             monitor_id=monitor,
@@ -107,22 +132,31 @@ def main(
             url=url,
             verbose=verbose,
         )
-        if path:
-            if not quiet:
-                if as_json:
-                    click.echo(json.dumps({"path": str(path)}))
-                else:
-                    click.echo(f"\u2705 {path}")
-            ctx.exit(0)
-        else:
-            click.echo("\u274c Screenshot failed", err=True)
-            ctx.exit(1)
     except KeyboardInterrupt:
         click.echo("\n\u26a0\ufe0f  Interrupted", err=True)
         ctx.exit(130)
     except Exception as e:
-        click.echo(f"\u274c Error: {e}", err=True)
-        ctx.exit(1)
+        raise click.ClickException(str(e)) from e
+    if not path:
+        raise click.ClickException(
+            "screenshot failed (the log line above says why)"
+        )
+    if quiet:
+        return
+    click.echo(json.dumps({"path": str(path)}) if as_json else f"\u2705 {path}")
+
+
+def _display_info() -> dict:
+    """Return display info, or stop with the reason when there is none."""
+    import scitex_capture as capture
+
+    info = capture.get_info()
+    if "error" in info:
+        raise click.ClickException(
+            f"no display information: {info['error']}. "
+            "This command reads the Windows desktop (Windows or WSL)."
+        )
+    return info
 
 
 @main.command("list-windows")
@@ -135,9 +169,7 @@ def list_windows(as_json):
         $ scitex-capture list-windows
         $ scitex-capture list-windows --json
     """
-    import scitex_capture as capture
-
-    info = capture.get_info()
+    info = _display_info()
     windows = info.get("Windows", {}).get("Details", [])
     if as_json:
         click.echo(json.dumps({"windows": windows}, indent=2))
@@ -159,9 +191,7 @@ def show_info(as_json):
         $ scitex-capture show-info
         $ scitex-capture show-info --json
     """
-    import scitex_capture as capture
-
-    info = capture.get_info()
+    info = _display_info()
     if as_json:
         click.echo(json.dumps(info, indent=2))
         return
@@ -241,8 +271,7 @@ def start_monitor(interval, monitor, all_monitors, quiet, yes, dry_run):
         capture_all=all_monitors,
     )
     click.echo(
-        "\u2705 Monitoring started. Press Ctrl+C to stop, or run: "
-        "scitex-capture stop-monitor"
+        "\u2705 Monitoring started. Press Ctrl+C to stop."
     )
     from ._paths import get_screenshots_dir
 
@@ -301,7 +330,7 @@ def make_gif(as_json):
     """
     import scitex_capture as capture
 
-    click.echo("\U0001f4f9 Creating GIF from latest session...")
+    click.echo("\U0001f4f9 Creating GIF from latest session...", err=True)
     path = capture.gif()
     if path:
         if as_json:
@@ -338,6 +367,11 @@ def mcp_start(yes, dry_run):
     \b
     Example:
         $ scitex-capture mcp start --yes
+
+    \b
+    Claude Code settings:
+        {"mcpServers": {"scitex-capture": {
+          "command": "scitex-capture", "args": ["mcp", "start", "--yes"]}}}
     """
     if dry_run:
         click.echo("Dry-run: would launch scitex_capture.mcp_server.main()")
@@ -345,18 +379,7 @@ def mcp_start(yes, dry_run):
     if not yes:
         click.echo("Refusing to start MCP server without --yes/-y.", err=True)
         sys.exit(2)
-    click.echo("\U0001f916 Starting scitex.capture MCP server...")
-    click.echo("Add to Claude Code settings:")
-    click.echo("{")
-    click.echo('  "mcpServers": {')
-    click.echo('    "scitex-capture": {')
-    click.echo('      "command": "scitex-capture",')
-    click.echo('      "args": ["mcp", "start"]')
-    click.echo("    }")
-    click.echo("  }")
-    click.echo("}")
-    click.echo()
-
+    # Print nothing here: standard output carries the protocol.
     from .mcp_server import main as mcp_main
 
     mcp_main()
@@ -372,11 +395,11 @@ def mcp_list_tools(as_json):
         $ scitex-capture mcp list-tools
     """
     try:
-        from . import mcp_server  # noqa: F401
+        from ._mcp.tool_schemas import get_tool_schemas
+    except ImportError as e:
+        raise click.ClickException(str(e)) from e
 
-        tools = ["capture_screenshot", "list_windows", "get_display_info"]
-    except Exception:
-        tools = []
+    tools = [tool.name for tool in get_tool_schemas()]
     if as_json:
         click.echo(json.dumps({"tools": tools}, indent=2))
     else:
@@ -406,37 +429,6 @@ def list_python_apis(as_json):
     else:
         for a in apis:
             click.echo(a)
-
-
-_SUBCOMMANDS = {
-    "list-windows",
-    "show-info",
-    "start-monitor",
-    "stop-monitor",
-    "make-gif",
-    "mcp",
-    "list-python-apis",
-}
-
-
-def _reorder_argv(argv):
-    """Allow ``scitex-capture <MESSAGE> [options...]`` natural ordering."""
-    if not argv or "--" in argv:
-        return argv
-    options, positional, rest = [], None, []
-    for i, a in enumerate(argv):
-        if positional is not None:
-            rest.append(a)
-            continue
-        if a.startswith("-"):
-            options.append(a)
-            continue
-        if a in _SUBCOMMANDS:
-            return argv
-        positional = a
-    if positional is None:
-        return argv
-    return options + rest + [positional]
 
 
 # ----- audit-cli §1a / §4 wiring -------------------------------------------
@@ -568,9 +560,7 @@ except Exception:
 
 
 def cli_entrypoint():
-    """Console-script entry — preprocess argv so ``scitex-capture
-    <MESSAGE> --flag`` works, then hand off to Click."""
-    sys.argv[1:] = _reorder_argv(sys.argv[1:])
+    """Console-script entry."""
     return main()
 
 

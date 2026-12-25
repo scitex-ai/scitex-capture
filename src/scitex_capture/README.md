@@ -43,7 +43,7 @@ capture.snap("checkpoint_1")
 capture.snap("important_state", quality=95)
 
 # Specific monitor
-capture.snap("monitor_2", monitor=1)
+capture.snap("monitor_2", monitor_id=1)
 
 # All monitors
 capture.snap("all_screens", capture_all=True)
@@ -108,16 +108,16 @@ if windows:
 The module includes an MCP server (`mcp_server.py`) that exposes scitex.capture functionality to AI agents via the Model Context Protocol.
 
 ### MCP Functions Available:
-- `mcp__cammy__capture_screenshot` - Single screenshots
-- `mcp__cammy__start_monitoring` - Start continuous capture
-- `mcp__cammy__stop_monitoring` - Stop continuous capture
-- `mcp__cammy__get_monitoring_status` - Get status
-- `mcp__cammy__create_gif` - Create GIF from sessions
-- `mcp__cammy__list_sessions` - List available sessions
-- `mcp__cammy__get_info` - Get system information
-- `mcp__cammy__list_windows` - List all windows
-- `mcp__cammy__capture_window` - Capture specific window
-- And more...
+- `capture_screenshot` - Single screenshots
+- `start_monitoring` - Start continuous capture
+- `stop_monitoring` - Stop continuous capture
+- `get_monitoring_status` - Get status
+- `create_gif` - Create GIF from sessions
+- `list_sessions` - List available sessions
+- `get_info` - Get system information
+- `list_windows` - List all windows
+- `capture_window` - Capture specific window
+- `scitex-capture mcp list-tools` prints all 12
 
 ## Features
 
@@ -138,7 +138,7 @@ from scitex.capture import utils
 
 utils.capture(
     message="custom_location",
-    output_dir="/my/custom/path",
+    path="/my/custom/path/shot.jpg",
     quality=90
 )
 ```
@@ -204,34 +204,31 @@ The module can also be used from command line:
 
 ```bash
 # Take screenshot with message
-python -m scitex.capture "my_message"
+python -m scitex_capture "my_message"
 
 # Take screenshot (no message)
-python -m scitex.capture
+python -m scitex_capture
 
 # Capture all monitors
-python -m scitex.capture --all "all_screens"
+python -m scitex_capture --all "all_screens"
 
 # Capture specific app
-python -m scitex.capture --app chrome "browser_state"
+python -m scitex_capture --app chrome "browser_state"
 
-# Start monitoring
-python -m scitex.capture --start
-
-# Stop monitoring
-python -m scitex.capture --stop
+# Start monitoring (until Ctrl+C, requires --yes)
+python -m scitex_capture start-monitor --interval 2 --yes
 
 # Create GIF from latest session
-python -m scitex.capture --gif
-
-# Start MCP server
-python -m scitex.capture --mcp
-
-# List windows
-python -m scitex.capture --list
+python -m scitex_capture make-gif
 
 # Show display info
-python -m scitex.capture --info
+python -m scitex_capture show-info
+
+# Start MCP server
+python -m scitex_capture mcp start --yes
+
+# List windows
+python -m scitex_capture list-windows
 ```
 
 ## API Reference
@@ -262,9 +259,7 @@ python -m scitex.capture --info
 
 ## Examples
 
-See `examples/capture_examples/` for comprehensive usage examples:
-- `basic_usage.py` - Core functionality demos
-- `debugging_workflow.py` - Practical debugging scenarios
+See `examples/quickstart.py`.
 
 ## Technical Details
 
@@ -282,8 +277,4 @@ Located in `powershell/` directory:
 
 ## See Also
 
-- Configuration: `config/capture.yaml`
-- Examples: `examples/capture_examples/`
-- MCP Server: `src/scitex/capture/mcp_server.py`
-
-EOF
+- [README.md](../../README.md) — standalone package docs

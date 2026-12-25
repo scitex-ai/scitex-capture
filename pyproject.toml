@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scitex-capture"
-version = "0.1.4"
+version = "0.1.5"
 description = "Session-based screen capture (single screenshots, multi-frame GIFs, grid overlays, monitor info) — standalone module from the SciTeX ecosystem"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -21,17 +21,19 @@ dependencies = [
     "Pillow",
     "click>=8.0",
     "mss",
+    # Package source logs via scitex-logging (PS-220)
+    "scitex-logging>=0.3.0",
 ]
 
 [project.optional-dependencies]
 mcp = [
-    "mcp>=1.0.0",
+    "mcp>=1.10,<2",
 ]
 playwright = [
     "playwright>=1.40.0",
 ]
 dev = [
-    "mcp>=1.0.0",
+    "mcp>=1.10,<2",
     "numpy",
     "playwright>=1.40.0",
     "pytest",
@@ -53,8 +55,8 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ywatanabe1989/scitex-capture"
-Repository = "https://github.com/ywatanabe1989/scitex-capture"
+Homepage = "https://github.com/scitex-ai/scitex-capture"
+Repository = "https://github.com/scitex-ai/scitex-capture"
 Documentation = "https://scitex-capture.readthedocs.io"
 
 [project.scripts]
@@ -72,6 +74,9 @@ scitex-capture = "scitex_capture"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--disable-warnings"]
+markers = [
+    "smoke: fast command-line checks in a real process",
+]
 
 [tool.coverage.run]
 parallel = true
@@ -86,21 +91,5 @@ line-length = 88
 select = ["E", "W", "F", "I"]
 ignore = ["E501"]
 
-[tool.scitex-linter]
+[tool.scitex-dev.linter]
 library_dirs = ["src", "tests", "apps", "config", "docs", "examples"]
-
-[tool.scitex_dev.audit]
-# PS-168 — Per-package secret + env-var prefix in GitHub Actions workflows.
-# `GH_PERSONAL_ACCESS_TOKEN` is the ecosystem-wide cross-cutting PAT used
-# by the contributor-assistant CLA action. The natural GITHUB_* namespace
-# is reserved by GitHub Actions on the secret-name surface (HTTP 422 on
-# every `gh secret set`), so the GH_ shorthand is the canonical
-# substitute and is registered ecosystem-wide via PR #122 on scitex-dev
-# (EXCEPTION_SECRETS_DEFAULT). This per-package entry pins the same
-# exception inline so the audit passes on every scitex-dev version,
-# independent of release timing.
-ps168_secret_exceptions = ["GH_PERSONAL_ACCESS_TOKEN"]
-
-dependencies = [
-    "scitex-dev>=0.17.8",
-]
