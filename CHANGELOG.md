@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-25
+
+0.1.5 was tagged but never published.
+
 ### Fixed
 
 - Command line: subcommands run again. Every subcommand name was read as the
